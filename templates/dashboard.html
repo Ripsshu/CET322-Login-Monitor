@@ -1,0 +1,464 @@
+{% extends "base.html" %}
+{% block title %}Security Overview · Bastion{% endblock %}
+{% block body_class %}page-app{% endblock %}
+
+{% set total = totals.total or 0 %}
+{% set failed = totals.failed or 0 %}
+{% set succeeded = total - failed %}
+{% set fail_pct = ((failed * 100.0 / total) | round(1)) if total else 0 %}
+{% set ok_pct = ((succeeded * 100.0 / total) | round(1)) if total else 0 %}
+{% set flag_count = flagged_users|length + flagged_ips|length %}
+{% set flagged_ip_list = flagged_ips | map(attribute='ip_address') | list %}
+{% set user = session.get('user', '') %}
+
+{% block styles %}
+  .shell { display: grid; grid-template-columns: 248px 1fr; min-height: 100vh; }
+
+  /* Sidebar */
+  .sidebar { position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; gap: 24px; padding: 22px 16px; background: var(--bg-2); border-right: 1px solid var(--line); }
+  .sidebar .brand { padding: 0 8px; }
+  .nav-label { font-size: 10.5px; font-weight: 700; letter-spacing: 1.4px; text-transform: uppercase; color: #4b5876; padding: 0 10px; margin-bottom: 6px; }
+  .nav { display: grid; gap: 2px; }
+  .nav a { display: flex; align-items: center; gap: 11px; padding: 9px 10px; border-radius: 9px; color: var(--text-2); font-weight: 500; }
+  .nav a:hover { background: rgba(148,163,184,.06); color: var(--text); }
+  .nav a.active { background: var(--brand-soft); color: #5eead4; box-shadow: inset 2px 0 0 var(--brand); }
+  .nav .count { margin-left: auto; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 999px; background: var(--danger); color: #fff; }
+  .nav .count.zero { background: var(--line-2); color: var(--text-2); }
+  .side-card { margin-top: auto; padding: 14px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); font-size: 12.5px; }
+  .side-card h4 { margin: 0 0 10px; font-size: 11px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--muted); }
+  .side-row { display: flex; justify-content: space-between; gap: 8px; padding: 5px 0; color: var(--text-2); }
+  .side-row b { color: var(--text); font-weight: 600; text-align: right; overflow-wrap: anywhere; }
+
+  /* Topbar */
+  .main { min-width: 0; display: flex; flex-direction: column; }
+  .topbar { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 16px; padding: 14px 32px; background: rgba(7,11,22,.82); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+  .topbar .brand { display: none; }
+  .crumbs { color: var(--muted); font-size: 13px; }
+  .crumbs b { color: var(--text); font-weight: 600; }
+  .top-actions { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+  .live { display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 12px; border-radius: var(--radius-sm); border: 1px solid var(--line-2); background: var(--panel); color: var(--text-2); font-size: 12.5px; font-weight: 600; cursor: pointer; user-select: none; }
+  .live input { accent-color: var(--brand); margin: 0; }
+  .live.off .live-dot { background: var(--muted); animation: none; }
+  .user-chip { display: flex; align-items: center; gap: 10px; padding: 4px 4px 4px 4px; border-radius: 999px; border: 1px solid var(--line-2); background: var(--panel); }
+  .avatar { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 13px; color: #04201d; background: linear-gradient(135deg, #2dd4bf, #38bdf8); text-transform: uppercase; }
+  .user-chip .who { line-height: 1.15; padding-right: 4px; }
+  .user-chip .who b { display: block; font-size: 13px; }
+  .user-chip .who span { font-size: 11px; color: var(--muted); }
+  .logout { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; color: var(--muted); }
+  .logout:hover { background: var(--danger-soft); color: var(--danger); }
+
+  /* Content */
+  .content { padding: 28px 32px 48px; display: grid; gap: 22px; max-width: 1400px; width: 100%; }
+  .page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  .page-head h1 { margin: 0; font-size: 26px; letter-spacing: -.6px; }
+  .page-head p { margin: 4px 0 0; color: var(--text-2); }
+  .stamp { color: var(--muted); font-size: 12.5px; display: inline-flex; align-items: center; gap: 7px; }
+
+  .banner { display: flex; align-items: center; gap: 14px; padding: 14px 18px; border-radius: var(--radius); border: 1px solid; }
+  .banner .b-ico { width: 38px; height: 38px; border-radius: 10px; display: grid; place-items: center; }
+  .banner b { display: block; font-size: 14.5px; }
+  .banner span { color: var(--text-2); font-size: 13px; }
+  .banner .btn { margin-left: auto; }
+  .banner-danger { background: linear-gradient(90deg, rgba(244,63,94,.14), rgba(244,63,94,.04)); border-color: rgba(244,63,94,.35); }
+  .banner-danger .b-ico { background: rgba(244,63,94,.18); color: #fb7185; }
+  .banner-ok { background: linear-gradient(90deg, rgba(34,197,94,.10), rgba(34,197,94,.02)); border-color: rgba(34,197,94,.28); }
+  .banner-ok .b-ico { background: rgba(34,197,94,.15); color: #4ade80; }
+
+  .stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+  .stat { position: relative; overflow: hidden; padding: 18px 20px; border-radius: var(--radius); background: linear-gradient(180deg, var(--panel-2), var(--panel)); border: 1px solid var(--line); box-shadow: var(--shadow); }
+  .stat-top { display: flex; align-items: center; justify-content: space-between; color: var(--text-2); font-size: 12.5px; font-weight: 600; }
+  .stat-ico { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; }
+  .stat-value { font-size: 32px; font-weight: 800; letter-spacing: -1px; margin: 10px 0 2px; font-variant-numeric: tabular-nums; }
+  .stat-foot { font-size: 12.5px; color: var(--muted); }
+  .meter { height: 6px; border-radius: 99px; background: var(--line); overflow: hidden; margin-top: 12px; }
+  .meter > i { display: block; height: 100%; border-radius: 99px; }
+  .tone-brand .stat-ico { background: var(--brand-soft); color: var(--brand-2); }
+  .tone-danger .stat-ico { background: var(--danger-soft); color: #fb7185; }
+  .tone-ok .stat-ico { background: var(--ok-soft); color: #4ade80; }
+  .tone-warn .stat-ico { background: var(--warn-soft); color: #fbbf24; }
+  .stat.alerting { border-color: rgba(244,63,94,.45); }
+  .stat.alerting::after { content: ""; position: absolute; inset: 0 0 auto 0; height: 2px; background: linear-gradient(90deg, transparent, var(--danger), transparent); }
+
+  .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+  .card { border-radius: var(--radius); background: var(--panel); border: 1px solid var(--line); box-shadow: var(--shadow); min-width: 0; scroll-margin-top: 80px; }
+  .card-head { display: flex; align-items: center; gap: 12px; padding: 16px 20px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  .card-head h3 { margin: 0; font-size: 15px; display: flex; align-items: center; gap: 9px; }
+  .card-head h3 svg { color: var(--muted); }
+  .card-head p { margin: 2px 0 0; color: var(--muted); font-size: 12.5px; }
+  .card-head .right { margin-left: auto; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; font-size: 11px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); padding: 11px 20px; background: rgba(7,11,22,.35); border-bottom: 1px solid var(--line); white-space: nowrap; }
+  td { padding: 12px 20px; border-bottom: 1px solid rgba(30,42,68,.7); vertical-align: middle; white-space: nowrap; }
+  tbody tr:last-child td { border-bottom: 0; }
+  tbody tr:hover td { background: rgba(148,163,184,.035); }
+  tr.row-flagged td:first-child { box-shadow: inset 3px 0 0 var(--danger); }
+  .who-cell { display: flex; align-items: center; gap: 10px; }
+  .mini-av { width: 26px; height: 26px; border-radius: 7px; display: grid; place-items: center; font-size: 11px; font-weight: 800; background: var(--line); color: var(--text-2); text-transform: uppercase; }
+  .ip-ico { width: 26px; height: 26px; border-radius: 7px; display: grid; place-items: center; background: var(--line); color: var(--text-2); }
+  .bar-cell { display: flex; align-items: center; gap: 10px; min-width: 150px; }
+  .bar { flex: 1; height: 6px; border-radius: 99px; background: var(--line); overflow: hidden; }
+  .bar i { display: block; height: 100%; background: linear-gradient(90deg, #f59e0b, #f43f5e); border-radius: 99px; }
+  .bar-cell b { font-variant-numeric: tabular-nums; min-width: 22px; }
+  .grid-2 th, .grid-2 td { padding-left: 14px; padding-right: 14px; }
+  .grid-2 .bar-cell { min-width: 96px; }
+  .time { display: flex; flex-direction: column; line-height: 1.25; }
+  .time small { color: var(--muted); font-size: 11.5px; }
+
+  .empty { padding: 34px 20px; text-align: center; color: var(--muted); }
+  .empty .e-ico { width: 46px; height: 46px; margin: 0 auto 10px; border-radius: 50%; display: grid; place-items: center; background: var(--ok-soft); color: #4ade80; }
+  .empty b { display: block; color: var(--text); font-size: 14px; margin-bottom: 2px; }
+
+  .search { position: relative; }
+  .search svg { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: var(--muted); }
+  .search input { height: 34px; width: 220px; padding: 0 12px 0 34px; border-radius: 9px; border: 1px solid var(--line-2); background: var(--bg-2); color: var(--text); font: inherit; font-size: 13px; outline: none; }
+  .search input:focus { border-color: var(--brand); box-shadow: 0 0 0 3px rgba(20,184,166,.15); }
+  .seg { display: inline-flex; padding: 3px; border-radius: 9px; background: var(--bg-2); border: 1px solid var(--line-2); }
+  .seg button { height: 26px; padding: 0 11px; border: 0; border-radius: 6px; background: transparent; color: var(--text-2); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+  .seg button.on { background: var(--panel-2); color: var(--text); box-shadow: 0 0 0 1px var(--line-2); }
+  .card-foot { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 12px 20px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12.5px; }
+  .no-match { display: none; }
+
+  .app-foot { color: #4b5876; font-size: 12px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding-top: 6px; }
+
+  /* Responsive */
+  @media (max-width: 1180px) { .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 1560px) { .grid-2 { grid-template-columns: 1fr; } }
+  @media (max-width: 860px) {
+    .shell { grid-template-columns: 1fr; }
+    .sidebar { display: none; }
+    .topbar { padding: 12px 16px; }
+    .topbar .brand { display: flex; }
+    .topbar .brand-name small, .crumbs, .user-chip .who, .live .lbl { display: none; }
+    .content { padding: 20px 16px 40px; }
+    .search input { width: 100%; }
+    .card-head .right { width: 100%; margin-left: 0; }
+    .card-head .right .search { flex: 1; }
+  }
+  @media (max-width: 520px) {
+    .stats { grid-template-columns: 1fr 1fr; gap: 12px; }
+    .stat { padding: 14px; }
+    .stat-value { font-size: 26px; }
+    .banner { flex-wrap: wrap; }
+    .banner .btn { margin-left: 0; width: 100%; }
+    .page-head h1 { font-size: 22px; }
+  }
+{% endblock %}
+
+{% block body %}
+<div class="shell">
+  <!-- ============ Sidebar ============ -->
+  <aside class="sidebar">
+    <a class="brand" href="{{ url_for('dashboard') }}">
+      <span class="brand-mark">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#04201d" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 4 5v6c0 5.5 3.4 9.8 8 11 4.6-1.2 8-5.5 8-11V5l-8-3z"/><path d="M7.5 12.5h2.5l1.5-3.5 2 6 1.5-2.5h1.5"/></svg>
+      </span>
+      <span class="brand-name">Bastion<small>Login Threat Monitor</small></span>
+    </a>
+
+    <div>
+      <div class="nav-label">Monitor</div>
+      <nav class="nav">
+        <a href="#overview" class="active">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
+          Overview
+        </a>
+        <a href="#accounts">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0"/><path d="M19 8v4M19 16h.01"/></svg>
+          Flagged accounts
+          <span class="count {% if not flagged_users %}zero{% endif %}">{{ flagged_users|length }}</span>
+        </a>
+        <a href="#ips">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>
+          Flagged IPs
+          <span class="count {% if not flagged_ips %}zero{% endif %}">{{ flagged_ips|length }}</span>
+        </a>
+        <a href="#activity">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>
+          Activity log
+        </a>
+      </nav>
+    </div>
+
+    <div class="side-card">
+      <h4>Detection rule</h4>
+      <div class="side-row"><span>Threshold</span><b>{{ fail_limit }} failures</b></div>
+      <div class="side-row"><span>Window</span><b>{{ window }} minutes</b></div>
+      <div class="side-row"><span>Database</span><b class="mono">{{ db_host }}</b></div>
+      <div class="side-row"><span>Status</span><b style="color:#4ade80;display:inline-flex;align-items:center;gap:6px"><span class="live-dot"></span>Online</b></div>
+    </div>
+  </aside>
+
+  <!-- ============ Main ============ -->
+  <div class="main">
+    <header class="topbar">
+      <a class="brand" href="{{ url_for('dashboard') }}">
+        <span class="brand-mark">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#04201d" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 4 5v6c0 5.5 3.4 9.8 8 11 4.6-1.2 8-5.5 8-11V5l-8-3z"/><path d="M7.5 12.5h2.5l1.5-3.5 2 6 1.5-2.5h1.5"/></svg>
+        </span>
+        <span class="brand-name">Bastion<small>Login Threat Monitor</small></span>
+      </a>
+      <div class="crumbs">Monitor / <b>Security overview</b></div>
+
+      <div class="top-actions">
+        <label class="live" id="liveToggle" title="Reload the dashboard every 30 seconds">
+          <input type="checkbox" id="autoRefresh" checked>
+          <span class="live-dot"></span><span class="lbl">Live · 30s</span>
+        </label>
+        <a class="btn" href="{{ url_for('dashboard') }}" title="Refresh now" aria-label="Refresh now">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>
+        </a>
+        <div class="user-chip">
+          <span class="avatar">{{ user[:1] }}</span>
+          <span class="who"><b>{{ user }}</b><span>Security analyst</span></span>
+          <a class="logout" href="{{ url_for('logout') }}" title="Log out" aria-label="Log out">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5M21 12H9"/></svg>
+          </a>
+        </div>
+      </div>
+    </header>
+
+    <main class="content" id="overview">
+      <div class="page-head">
+        <div>
+          <h1>Security overview</h1>
+          <p>Authentication activity and brute-force detections across your login portal.</p>
+        </div>
+        <span class="stamp"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg> Updated <span id="updatedAt">just now</span></span>
+      </div>
+
+      {% if flag_count %}
+      <div class="banner banner-danger" role="alert">
+        <span class="b-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg></span>
+        <div>
+          <b>Possible brute-force activity detected</b>
+          <span>{{ flagged_users|length }} account{{ '' if flagged_users|length == 1 else 's' }} and {{ flagged_ips|length }} IP address{{ '' if flagged_ips|length == 1 else 'es' }} crossed {{ fail_limit }} failed attempts in the last {{ window }} minutes.</span>
+        </div>
+        <a class="btn" href="#accounts">Review flags</a>
+      </div>
+      {% else %}
+      <div class="banner banner-ok">
+        <span class="b-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 4 5v6c0 5.5 3.4 9.8 8 11 4.6-1.2 8-5.5 8-11V5l-8-3z"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg></span>
+        <div>
+          <b>All clear</b>
+          <span>No account or IP address has {{ fail_limit }} or more failed attempts in the last {{ window }} minutes.</span>
+        </div>
+      </div>
+      {% endif %}
+
+      <!-- Stat cards -->
+      <section class="stats">
+        <div class="stat tone-brand">
+          <div class="stat-top">Total attempts
+            <span class="stat-ico"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg></span>
+          </div>
+          <div class="stat-value">{{ total }}</div>
+          <div class="stat-foot">All sign-ins recorded</div>
+          <div class="meter"><i style="width:100%;background:var(--brand)"></i></div>
+        </div>
+        <div class="stat tone-danger">
+          <div class="stat-top">Failed attempts
+            <span class="stat-ico"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="m15 9-6 6M9 9l6 6"/></svg></span>
+          </div>
+          <div class="stat-value">{{ failed }}</div>
+          <div class="stat-foot">{{ fail_pct }}% of all attempts</div>
+          <div class="meter"><i style="width:{{ fail_pct }}%;background:var(--danger)"></i></div>
+        </div>
+        <div class="stat tone-ok">
+          <div class="stat-top">Successful sign-ins
+            <span class="stat-ico"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg></span>
+          </div>
+          <div class="stat-value">{{ succeeded }}</div>
+          <div class="stat-foot">{{ ok_pct }}% success rate</div>
+          <div class="meter"><i style="width:{{ ok_pct }}%;background:var(--ok)"></i></div>
+        </div>
+        <div class="stat tone-warn {% if flag_count %}alerting{% endif %}">
+          <div class="stat-top">Active flags
+            <span class="stat-ico"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 22V4M4 4h13l-2 4 2 4H4"/></svg></span>
+          </div>
+          <div class="stat-value" {% if flag_count %}style="color:#fb7185"{% endif %}>{{ flag_count }}</div>
+          <div class="stat-foot">{{ flagged_users|length }} account{{ '' if flagged_users|length == 1 else 's' }} · {{ flagged_ips|length }} IP{{ '' if flagged_ips|length == 1 else 's' }} · last {{ window }} min</div>
+          <div class="meter"><i style="width:{{ 100 if flag_count else 0 }}%;background:var(--warn)"></i></div>
+        </div>
+      </section>
+
+      <!-- Flagged tables -->
+      <section class="grid-2">
+        <div class="card" id="accounts">
+          <div class="card-head">
+            <div>
+              <h3><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0"/></svg> Flagged accounts</h3>
+              <p>{{ fail_limit }}+ failed attempts in the last {{ window }} minutes</p>
+            </div>
+            <div class="right"><span class="badge {{ 'badge-fail' if flagged_users else 'badge-neutral' }}">{{ flagged_users|length }} flagged</span></div>
+          </div>
+          {% if flagged_users %}
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Username</th><th>Failures</th><th>Severity</th><th>Last attempt</th></tr></thead>
+              <tbody>
+                {% for r in flagged_users %}
+                <tr class="row-flagged">
+                  <td><div class="who-cell"><span class="mini-av">{{ r.username[:1] }}</span><b>{{ r.username }}</b></div></td>
+                  <td><div class="bar-cell"><b>{{ r.failures }}</b><span class="bar"><i style="width:{{ [r.failures * 50 / fail_limit, 100] | min }}%"></i></span></div></td>
+                  <td>{% if r.failures >= fail_limit * 2 %}<span class="badge badge-fail"><span class="dot"></span>Critical</span>{% else %}<span class="badge badge-warn"><span class="dot"></span>High</span>{% endif %}</td>
+                  <td><div class="time"><span class="mono">{{ r.last_attempt.strftime('%H:%M:%S') }}</span><small>{{ r.last_attempt.strftime('%Y-%m-%d') }}</small></div></td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          {% else %}
+          <div class="empty">
+            <div class="e-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg></div>
+            <b>No flagged accounts</b>No username has crossed the threshold.
+          </div>
+          {% endif %}
+        </div>
+
+        <div class="card" id="ips">
+          <div class="card-head">
+            <div>
+              <h3><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg> Flagged IP addresses</h3>
+              <p>{{ fail_limit }}+ failed attempts in the last {{ window }} minutes</p>
+            </div>
+            <div class="right"><span class="badge {{ 'badge-fail' if flagged_ips else 'badge-neutral' }}">{{ flagged_ips|length }} flagged</span></div>
+          </div>
+          {% if flagged_ips %}
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Source IP</th><th>Failures</th><th>Severity</th><th>Last attempt</th></tr></thead>
+              <tbody>
+                {% for r in flagged_ips %}
+                <tr class="row-flagged">
+                  <td><div class="who-cell"><span class="ip-ico"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></span><b class="mono">{{ r.ip_address }}</b></div></td>
+                  <td><div class="bar-cell"><b>{{ r.failures }}</b><span class="bar"><i style="width:{{ [r.failures * 50 / fail_limit, 100] | min }}%"></i></span></div></td>
+                  <td>{% if r.failures >= fail_limit * 2 %}<span class="badge badge-fail"><span class="dot"></span>Critical</span>{% else %}<span class="badge badge-warn"><span class="dot"></span>High</span>{% endif %}</td>
+                  <td><div class="time"><span class="mono">{{ r.last_attempt.strftime('%H:%M:%S') }}</span><small>{{ r.last_attempt.strftime('%Y-%m-%d') }}</small></div></td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          {% else %}
+          <div class="empty">
+            <div class="e-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg></div>
+            <b>No flagged IP addresses</b>No source address has crossed the threshold.
+          </div>
+          {% endif %}
+        </div>
+      </section>
+
+      <!-- Activity log -->
+      <section class="card" id="activity">
+        <div class="card-head">
+          <div>
+            <h3><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg> Activity log</h3>
+            <p>Latest 50 sign-in attempts, newest first</p>
+          </div>
+          <div class="right">
+            <div class="seg" role="group" aria-label="Filter by result">
+              <button type="button" class="on" data-filter="all">All</button>
+              <button type="button" data-filter="ok">Success</button>
+              <button type="button" data-filter="fail">Failed</button>
+            </div>
+            <label class="search">
+              <span class="sr-only">Search attempts</span>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+              <input type="search" id="q" placeholder="Search user or IP…">
+            </label>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table id="attempts">
+            <thead><tr><th>Result</th><th>Username</th><th>Source IP</th><th>Time</th></tr></thead>
+            <tbody>
+              {% for r in recent %}
+              <tr data-result="{{ 'ok' if r.success else 'fail' }}" class="{{ 'row-flagged' if (r.username in flagged_names or r.ip_address in flagged_ip_list) else '' }}">
+                <td>{% if r.success %}<span class="badge badge-ok"><span class="dot"></span>Success</span>{% else %}<span class="badge badge-fail"><span class="dot"></span>Failed</span>{% endif %}</td>
+                <td><div class="who-cell"><span class="mini-av">{{ r.username[:1] }}</span><span>{{ r.username }}</span>{% if r.username in flagged_names %}<span class="badge badge-flag">Flagged</span>{% endif %}</div></td>
+                <td><span class="mono">{{ r.ip_address }}</span>{% if r.ip_address in flagged_ip_list %} <span class="badge badge-flag">Flagged</span>{% endif %}</td>
+                <td><div class="time"><span class="mono">{{ r.attempted_at.strftime('%H:%M:%S') }}</span><small>{{ r.attempted_at.strftime('%Y-%m-%d') }}</small></div></td>
+              </tr>
+              {% else %}
+              <tr><td colspan="4"><div class="empty"><b>No attempts yet</b>Sign-in attempts will appear here as they happen.</div></td></tr>
+              {% endfor %}
+              <tr class="no-match" id="noMatch"><td colspan="4"><div class="empty"><b>No matching attempts</b>Try a different search or filter.</div></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="card-foot">
+          <span>Showing <b id="shown">{{ recent|length }}</b> of {{ recent|length }} recent attempts</span>
+          <span>Source: PostgreSQL · <span class="mono">{{ db_host }}</span></span>
+        </div>
+      </section>
+
+      <footer class="app-foot">
+        <span>© Bastion Security · Login Threat Monitor</span>
+        <span>CET322 Cloud Computing · Track D</span>
+      </footer>
+    </main>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (function () {
+    // "Updated" timestamp
+    var u = document.getElementById('updatedAt');
+    if (u) u.textContent = 'at ' + new Date().toLocaleTimeString();
+
+    // Activity log: filter + search (client-side only)
+    var rows = Array.prototype.slice.call(document.querySelectorAll('#attempts tbody tr[data-result]'));
+    var q = document.getElementById('q'), shown = document.getElementById('shown'), noMatch = document.getElementById('noMatch');
+    var filter = 'all';
+    function apply() {
+      var term = (q.value || '').toLowerCase().trim(), n = 0;
+      rows.forEach(function (r) {
+        var ok = (filter === 'all' || r.getAttribute('data-result') === filter) &&
+                 (!term || r.textContent.toLowerCase().indexOf(term) !== -1);
+        r.style.display = ok ? '' : 'none';
+        if (ok) n++;
+      });
+      shown.textContent = n;
+      noMatch.style.display = (rows.length && !n) ? 'table-row' : 'none';
+    }
+    if (q) q.addEventListener('input', apply);
+    document.querySelectorAll('.seg button').forEach(function (b) {
+      b.addEventListener('click', function () {
+        document.querySelectorAll('.seg button').forEach(function (x) { x.classList.remove('on'); });
+        b.classList.add('on'); filter = b.getAttribute('data-filter'); apply();
+      });
+    });
+
+    // Sidebar: highlight the section in view
+    var links = document.querySelectorAll('.nav a');
+    links.forEach(function (a) {
+      a.addEventListener('click', function () {
+        links.forEach(function (x) { x.classList.remove('active'); });
+        a.classList.add('active');
+      });
+    });
+
+    // Live auto-refresh every 30 s (choice remembered in this browser)
+    var box = document.getElementById('autoRefresh'), live = document.getElementById('liveToggle');
+    var KEY = 'bastion-live', timer = null;
+    try { if (localStorage.getItem(KEY) === 'off') box.checked = false; } catch (e) {}
+    function schedule() {
+      clearTimeout(timer);
+      live.classList.toggle('off', !box.checked);
+      if (box.checked) timer = setTimeout(function () {
+        // Don't reload while the analyst is typing a search
+        if (document.activeElement === q && q.value) { schedule(); return; }
+        location.reload();
+      }, 30000);
+    }
+    box.addEventListener('change', function () {
+      try { localStorage.setItem(KEY, box.checked ? 'on' : 'off'); } catch (e) {}
+      schedule();
+    });
+    schedule();
+  })();
+</script>
+{% endblock %}

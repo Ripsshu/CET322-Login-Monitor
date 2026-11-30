@@ -1,0 +1,186 @@
+{% extends "base.html" %}
+{% block title %}Sign in · Bastion{% endblock %}
+{% block body_class %}page-login{% endblock %}
+
+{% block styles %}
+  .auth { min-height: 100vh; display: grid; grid-template-columns: 1.1fr 1fr; }
+
+  /* Left: brand / marketing panel */
+  .auth-hero {
+    position: relative; overflow: hidden; padding: 44px 56px; display: flex; flex-direction: column; justify-content: space-between;
+    background:
+      radial-gradient(900px 500px at 10% 0%, rgba(20,184,166,.20), transparent 60%),
+      radial-gradient(700px 500px at 100% 100%, rgba(14,116,144,.22), transparent 60%),
+      var(--bg-2);
+    border-right: 1px solid var(--line);
+  }
+  .auth-hero::before {
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    background-image: linear-gradient(rgba(148,163,184,.06) 1px, transparent 1px), linear-gradient(90deg, rgba(148,163,184,.06) 1px, transparent 1px);
+    background-size: 44px 44px;
+    -webkit-mask-image: radial-gradient(ellipse at 30% 40%, #000 30%, transparent 75%);
+            mask-image: radial-gradient(ellipse at 30% 40%, #000 30%, transparent 75%);
+  }
+  .auth-hero > * { position: relative; }
+  .eyebrow { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px; border: 1px solid rgba(45,212,191,.3); background: rgba(20,184,166,.08); color: #5eead4; font-size: 12px; font-weight: 600; letter-spacing: .3px; }
+  .hero-copy h1 { font-size: 44px; line-height: 1.08; letter-spacing: -1.2px; margin: 22px 0 16px; font-weight: 800; max-width: 520px; }
+  .hero-copy h1 span { background: linear-gradient(90deg, #2dd4bf, #38bdf8); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .hero-copy p { color: var(--text-2); font-size: 16px; max-width: 470px; margin: 0; }
+  .features { list-style: none; padding: 0; margin: 34px 0 0; display: grid; gap: 14px; max-width: 470px; }
+  .features li { display: flex; gap: 14px; align-items: flex-start; padding: 14px 16px; border-radius: 12px; background: rgba(15,23,41,.6); border: 1px solid var(--line); backdrop-filter: blur(4px); }
+  .features .ico { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; background: var(--brand-soft); color: var(--brand-2); }
+  .features b { display: block; font-size: 14px; }
+  .features span { color: var(--muted); font-size: 13px; }
+
+  /* Fake live feed for atmosphere */
+  .feed { margin-top: 28px; max-width: 470px; border-radius: 12px; border: 1px solid var(--line); background: rgba(7,11,22,.7); font-family: var(--mono); font-size: 12px; overflow: hidden; }
+  .feed-head { display: flex; align-items: center; gap: 8px; padding: 9px 14px; border-bottom: 1px solid var(--line); color: var(--muted); font-size: 11px; letter-spacing: 1px; text-transform: uppercase; }
+  .feed-row { display: grid; grid-template-columns: 70px 1fr auto; gap: 10px; padding: 7px 14px; color: var(--text-2); border-bottom: 1px solid rgba(30,42,68,.5); }
+  .feed-row:last-child { border-bottom: 0; }
+  .feed-row .t { color: var(--muted); }
+  .feed-row .r-ok { color: #4ade80; }
+  .feed-row .r-fail { color: #fb7185; }
+  .feed-row .r-flag { color: #fbbf24; }
+
+  .hero-foot { display: flex; gap: 22px; color: var(--muted); font-size: 12.5px; flex-wrap: wrap; }
+  .hero-foot span { display: inline-flex; align-items: center; gap: 7px; }
+
+  /* Right: form */
+  .auth-main { display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 40px 24px; background: var(--bg); }
+  .auth-card { width: 100%; max-width: 400px; }
+  .auth-card .brand { display: none; margin-bottom: 30px; }
+  .auth-card h2 { font-size: 26px; letter-spacing: -.5px; margin: 0 0 6px; }
+  .auth-card .sub { color: var(--text-2); margin: 0 0 28px; }
+  .alert { display: flex; gap: 11px; align-items: flex-start; padding: 12px 14px; border-radius: 11px; margin-bottom: 20px; font-size: 13.5px; }
+  .alert-danger { background: var(--danger-soft); border: 1px solid rgba(244,63,94,.35); color: #fecdd3; }
+  .alert-danger svg { color: var(--danger); margin-top: 1px; }
+  .toggle-pw { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 34px; height: 34px; border: 0; background: transparent; color: var(--muted); border-radius: 8px; cursor: pointer; display: grid; place-items: center; }
+  .toggle-pw:hover { color: var(--text); background: rgba(148,163,184,.08); }
+  .btn-block { width: 100%; height: 46px; font-size: 15px; margin-top: 6px; }
+  .notice { margin-top: 26px; padding: 14px 16px; border-radius: 11px; border: 1px dashed var(--line-2); color: var(--muted); font-size: 12.5px; display: flex; gap: 10px; }
+  .notice svg { color: var(--warn); margin-top: 1px; }
+  .auth-legal { margin-top: 40px; color: #4b5876; font-size: 12px; text-align: center; }
+
+  @media (max-width: 960px) {
+    .auth { grid-template-columns: 1fr; }
+    .auth-hero { display: none; }
+    .auth-card .brand { display: flex; }
+    .auth-main { justify-content: flex-start; padding-top: 56px;
+      background: radial-gradient(600px 300px at 50% 0%, rgba(20,184,166,.14), transparent 70%), var(--bg); }
+  }
+{% endblock %}
+
+{% block body %}
+<div class="auth">
+  <aside class="auth-hero">
+    <a class="brand" href="{{ url_for('login') }}">
+      <span class="brand-mark">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#04201d" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 4 5v6c0 5.5 3.4 9.8 8 11 4.6-1.2 8-5.5 8-11V5l-8-3z"/><path d="M7.5 12.5h2.5l1.5-3.5 2 6 1.5-2.5h1.5"/></svg>
+      </span>
+      <span class="brand-name">Bastion<small>Login Threat Monitor</small></span>
+    </a>
+
+    <div class="hero-copy">
+      <span class="eyebrow"><span class="live-dot"></span> Monitoring active</span>
+      <h1>Every sign-in, <span>watched.</span></h1>
+      <p>Bastion records every authentication attempt and flags brute-force activity against your accounts in real time.</p>
+
+      <ul class="features">
+        <li>
+          <span class="ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg></span>
+          <div><b>Full attempt logging</b><span>Username, source IP and timestamp for every login, success or failure.</span></div>
+        </li>
+        <li>
+          <span class="ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg></span>
+          <div><b>Brute-force detection</b><span>Accounts and IPs with repeated failures are flagged automatically.</span></div>
+        </li>
+        <li>
+          <span class="ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg></span>
+          <div><b>Source IP tracking</b><span>See which addresses are hammering your login page.</span></div>
+        </li>
+      </ul>
+
+      <div class="feed" aria-hidden="true">
+        <div class="feed-head"><span class="live-dot"></span> auth.events</div>
+        <div class="feed-row"><span class="t">10:42:07</span><span>admin @ 10.0.4.12</span><span class="r-ok">SUCCESS</span></div>
+        <div class="feed-row"><span class="t">10:41:55</span><span>root @ 185.220.101.4</span><span class="r-fail">FAILED</span></div>
+        <div class="feed-row"><span class="t">10:41:53</span><span>root @ 185.220.101.4</span><span class="r-flag">FLAGGED</span></div>
+      </div>
+    </div>
+
+    <div class="hero-foot">
+      <span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg> Salted password hashing</span>
+      <span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg> PostgreSQL audit trail</span>
+    </div>
+  </aside>
+
+  <main class="auth-main">
+    <div class="auth-card">
+      <a class="brand" href="{{ url_for('login') }}">
+        <span class="brand-mark">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#04201d" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 4 5v6c0 5.5 3.4 9.8 8 11 4.6-1.2 8-5.5 8-11V5l-8-3z"/><path d="M7.5 12.5h2.5l1.5-3.5 2 6 1.5-2.5h1.5"/></svg>
+        </span>
+        <span class="brand-name">Bastion<small>Login Threat Monitor</small></span>
+      </a>
+
+      <h2>Sign in to your console</h2>
+      <p class="sub">Use your analyst credentials to continue.</p>
+
+      {% if error %}
+      <div class="alert alert-danger" role="alert">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg>
+        <div>{{ error }}</div>
+      </div>
+      {% endif %}
+
+      <form method="post" action="{{ url_for('login') }}" autocomplete="on">
+        <label class="field" for="username">
+          <span class="field-label">Username</span>
+          <span class="input-wrap">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
+            <input class="input" id="username" name="username" autocomplete="username" placeholder="e.g. admin" required autofocus>
+          </span>
+        </label>
+
+        <label class="field" for="password">
+          <span class="field-label">Password</span>
+          <span class="input-wrap">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+            <input class="input" id="password" name="password" type="password" autocomplete="current-password" placeholder="••••••••" required>
+            <button type="button" class="toggle-pw" id="togglePw" aria-label="Show password">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+            </button>
+          </span>
+        </label>
+
+        <button type="submit" class="btn btn-primary btn-block">
+          Sign in
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+        </button>
+      </form>
+
+      <div class="notice">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2 4 5v6c0 5.5 3.4 9.8 8 11 4.6-1.2 8-5.5 8-11V5l-8-3z"/><path d="M12 8v4M12 15h.01"/></svg>
+        <span>Authorized personnel only. Every sign-in attempt, successful or not, is logged with your IP address.</span>
+      </div>
+
+      <p class="auth-legal">© Bastion Security · CET322 Cloud Computing</p>
+    </div>
+  </main>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (function () {
+    var btn = document.getElementById('togglePw'), pw = document.getElementById('password');
+    if (!btn || !pw) return;
+    btn.addEventListener('click', function () {
+      var show = pw.type === 'password';
+      pw.type = show ? 'text' : 'password';
+      btn.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+      btn.style.color = show ? 'var(--brand-2)' : '';
+    });
+  })();
+</script>
+{% endblock %}

@@ -1,0 +1,18 @@
+# systemd unit: keeps the Login Monitor app running and starts it at boot.
+# Install to: /etc/systemd/system/login-monitor.service
+[Unit]
+Description=Login Monitor (Flask app served by Gunicorn)
+After=network.target postgresql.service
+Wants=postgresql.service
+
+[Service]
+User=www-data
+Group=www-data
+WorkingDirectory=/opt/login-monitor
+EnvironmentFile=/etc/login-monitor.env
+ExecStart=/opt/login-monitor/venv/bin/gunicorn --workers 2 --bind 127.0.0.1:8000 --access-logfile - app:app
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
